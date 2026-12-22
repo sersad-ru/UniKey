@@ -217,6 +217,7 @@
     testReadout: $('testReadout'),
     resetBtn: $('resetBtn'),
     exportBtn: $('exportBtn'),
+    exportFilename: $('exportFilename'),
     importBtn: $('importBtn'),
     importFile: $('importFile'),
     messageBox: $('messageBox'),
@@ -263,6 +264,8 @@
     reader: null,
     writer: null,
     readLoopActive: false,
+    readLoopPromise: null,
+    closing: false,
     connected: false,
     connecting: false,
     device: null, // { version, buildId, greenWin, testMode, keys: [{code, entity}] }
@@ -273,6 +276,7 @@
     editorEntity: '',
     entityIndex: null,
     busy: false,
+    exportNameAuto: true,
     pending: [],
     lineBuffer: '',
     decoder: null,
@@ -432,11 +436,19 @@
     }
   }
 
-  async function readLoop() {
+  async function readLoop(port, reader) {
     state.readLoopActive = true;
-    while (state.port && state.port.readable && state.reader) {
-      try {
-        const result = await state.reader.read();
+    try {
+      while (state.port === port && state.reader === reader && port.readable) {
+        let result;
+        try {
+          result = await reader.read();
+        } catch (err) {
+          if (!state.closing && state.port === port) {
+            logError('Read error: ' + err.message);
+          }
+          break;
+        }
         if (result.done) break;
         if (result.value) {
           const chunk = state.decoder.decode(result.value, { stream: true });
@@ -448,30 +460,44 @@
             dispatchLine(line);
           }
         }
-      } catch (err) {
-        if (!state.port) break;
-        logError('Read error: ' + err.message);
-        break;
       }
-    }
-    state.readLoopActive = false;
-    if (state.connected && state.port) {
-      handleDisconnect(t('bannerDisconnected'));
+    } finally {
+      state.readLoopActive = false;
+      try { reader.releaseLock(); } catch (e) {}
+      if (!state.closing && state.port === port && state.connected) {
+        handleDisconnect(t('bannerDisconnected'));
+      }
     }
   }
 
   async function connect() {
-    if (!state.supported) return;
+    if (!state.supported || state.connecting || state.connected || state.port) return;
     setMessage('');
     setBanner('');
     state.connecting = true;
+    state.closing = false;
+    state.queryBusy = false;
+    state.queryCollector = null;
+    state.pending = [];
+    state.lastQuery = null;
     renderStatus();
+    let port = null;
     try {
-      const port = await navigator.serial.requestPort();
+      port = await navigator.serial.requestPort();
       state.port = port;
       await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+      // Chrome leaves DTR/RTS lowered after port.close() and does not raise them on port.open();
+      // the Arduino Micro stops responding on a reopened port until DTR/RTS are asserted again.
+      try {
+        if (typeof port.setSignals === 'function') {
+          await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+        }
+      } catch (e) {
+        // Some platforms/ports do not support changing modem signals.
+      }
       state.writer = port.writable.getWriter();
-      state.reader = port.readable.getReader();
+      const reader = port.readable.getReader();
+      state.reader = reader;
       state.lineBuffer = '';
       state.decoder = new TextDecoder();
       state.connected = true;
@@ -481,17 +507,21 @@
       state.drafts = {};
       state.selectedKey = null;
       renderAll();
-      readLoop();
+      state.readLoopPromise = readLoop(port, reader);
       addLog('info', 'Port opened (9600 8N1).');
       // Handshake: wait for the boot banner and send '?' until we get a valid config.
       await handshake();
     } catch (err) {
       state.connecting = false;
       state.connected = false;
+      state.closing = true;
+      if (state.reader) { try { await state.reader.cancel(); } catch (e) {} }
+      if (state.readLoopPromise) { try { await state.readLoopPromise; } catch (e) {} }
       try { if (state.reader) state.reader.releaseLock(); } catch (e) {}
       try { if (state.writer) state.writer.releaseLock(); } catch (e) {}
-      try { if (state.port) await state.port.close(); } catch (e) {}
-      state.reader = null; state.writer = null; state.port = null;
+      try { if (port) await port.close(); } catch (e) {}
+      state.reader = null; state.writer = null; state.port = null; state.readLoopPromise = null;
+      state.queryCollector = null; state.queryBusy = false; state.closing = false;
       renderStatus();
       if (err && err.name === 'NotFoundError') {
         setMessage(LANG === 'ru' ? 'Порт не выбран.' : 'No port selected.');
@@ -610,6 +640,10 @@
 
   async function disconnect(silent) {
     if (!state.connected && !state.port) return;
+    state.closing = true;
+    state.connecting = false;
+    state.connected = false;
+    renderStatus();
     try {
       // Try to leave test mode before closing so the keyboard types normally again.
       if (state.device && state.device.testMode && state.writer) {
@@ -619,30 +653,55 @@
         } catch (e) {}
       }
     } catch (e) {}
-    state.connected = false;
-    try { if (state.reader) await state.reader.cancel(); } catch (e) {}
-    try { if (state.reader) state.reader.releaseLock(); } catch (e) {}
-    try { if (state.writer) state.writer.releaseLock(); } catch (e) {}
-    await delay(100);
-    try { if (state.port) await state.port.close(); } catch (e) {}
+    const port = state.port;
+    const reader = state.reader;
+    const writer = state.writer;
+    const loop = state.readLoopPromise;
+    state.queryCollector = null;
+    state.queryBusy = false;
+    state.pending.forEach(function (w) { clearTimeout(w.timer); });
+    state.pending = [];
+    if (reader) { try { await reader.cancel(); } catch (e) {} }
+    if (loop) { try { await loop; } catch (e) {} }
+    if (writer) { try { writer.releaseLock(); } catch (e) { logError('Writer unlock error: ' + e.message); } }
+    if (port) {
+      try {
+        await port.close();
+      } catch (e) {
+        logError('Port close error: ' + e.message);
+      }
+    }
     state.reader = null;
     state.writer = null;
     state.port = null;
-    state.pending.forEach(function (w) { clearTimeout(w.timer); });
-    state.pending = [];
+    state.readLoopPromise = null;
+    state.closing = false;
     if (!silent) logInfo(LANG === 'ru' ? 'Порт закрыт.' : 'Port closed.');
     setBanner(t('bannerDisconnected'), '');
     renderAll();
   }
 
   function handleDisconnect(message) {
+    if (!state.port && !state.connected) return;
+    const port = state.port;
+    const reader = state.reader;
+    const writer = state.writer;
     state.connected = false;
     state.connecting = false;
-    try { if (state.reader) state.reader.releaseLock(); } catch (e) {}
-    try { if (state.writer) state.writer.releaseLock(); } catch (e) {}
-    state.reader = null; state.writer = null; state.port = null;
+    state.closing = true;
+    state.reader = null; state.writer = null; state.port = null; state.readLoopPromise = null;
+    state.queryCollector = null;
+    state.queryBusy = false;
     state.pending.forEach(function (w) { clearTimeout(w.timer); });
     state.pending = [];
+    (async function cleanup() {
+      try { if (reader) await reader.cancel(); } catch (e) {}
+      await delay(50);
+      try { if (reader) reader.releaseLock(); } catch (e) {}
+      try { if (writer) writer.releaseLock(); } catch (e) {}
+      try { if (port) await port.close(); } catch (e) {}
+      state.closing = false;
+    })();
     logError(message);
     setBanner(message, 'error');
     renderAll();
@@ -1285,6 +1344,18 @@
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
   }
 
+  function autoExportFilename() {
+    return t('exportName') + '-' + timestampName() + '.json';
+  }
+
+  function sanitizeExportFilename(raw) {
+    let s = String(raw == null ? '' : raw).trim().replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_');
+    s = s.replace(/^\.+/, '').trim();
+    if (!s) return autoExportFilename();
+    if (!/\.json$/i.test(s)) s += '.json';
+    return s;
+  }
+
   async function exportConfig() {
     if (!state.connected || !state.device || state.busy) return;
     const n = draftCount();
@@ -1310,7 +1381,15 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = t('exportName') + '-' + timestampName() + '.json';
+      let filename;
+      if (state.exportNameAuto || !els.exportFilename.value.trim()) {
+        filename = autoExportFilename();
+        els.exportFilename.value = filename;
+      } else {
+        filename = sanitizeExportFilename(els.exportFilename.value);
+        els.exportFilename.value = filename;
+      }
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1502,6 +1581,10 @@
     els.refreshBtn.addEventListener('click', function () { refreshFromDevice(false); });
     els.testModeBtn.addEventListener('click', toggleTestMode);
     els.resetBtn.addEventListener('click', resetToDefaults);
+    els.exportFilename.value = autoExportFilename();
+    els.exportFilename.addEventListener('input', function () {
+      state.exportNameAuto = els.exportFilename.value.trim() === '';
+    });
     els.exportBtn.addEventListener('click', exportConfig);
     els.importBtn.addEventListener('click', function () { if (els.importFile) els.importFile.click(); });
     els.importFile.addEventListener('change', onImportFileSelected);

@@ -72,6 +72,7 @@
 
       <div class="files-row">
         <button id="exportBtn" class="btn" type="button" disabled>Export config</button>
+        <input id="exportFilename" class="filename-input" type="text" autocomplete="off" spellcheck="false" aria-label="Export file name" title="Export file name" placeholder="unikey-config.json">
         <button id="importBtn" class="btn" type="button" disabled>Import config</button>
         <input id="importFile" type="file" accept="application/json,.json" hidden>
       </div>
@@ -96,39 +97,38 @@
         <div id="editorEmpty" class="muted">Select a key in the keypad.</div>
 
         <form id="editorForm" hidden novalidate>
-          <div class="field">
-            <label for="charInput">Character <span class="label-note">(type, paste, or use the button)</span></label>
-            <div class="input-row">
-              <input id="charInput" class="char-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. © or 📌">
-              <button id="pasteBtn" class="btn" type="button">Paste symbol</button>
+          <div class="char-code-row">
+            <div class="char-col">
+              <label for="charInput">Character</label>
+              <input id="charInput" class="char-input char-box" type="text" autocomplete="off" spellcheck="false" placeholder="©">
+              <button id="pasteBtn" class="btn btn-sm paste-btn" type="button">Paste symbol</button>
             </div>
+            <div class="code-col">
+              <div class="field field-compact">
+                <label for="codeDec">Unicode code (decimal)</label>
+                <input id="codeDec" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="169">
+              </div>
+              <div class="field field-compact">
+                <label for="codeHex">Unicode code (hex)</label>
+                <input id="codeHex" type="text" autocomplete="off" spellcheck="false" placeholder="0xA9">
+              </div>
+              <div class="field field-compact">
+                <label for="entityInput">HTML entity <span class="label-note">(without &amp; and ;)</span></label>
+                <div class="entity-wrap">
+                  <input id="entityInput" type="text" autocomplete="off" spellcheck="false" placeholder="copy">
+                  <div id="entitySuggestions" class="suggestions" hidden></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-messages">
             <p id="charMessage" class="field-message" aria-live="polite"></p>
-          </div>
-
-          <div class="editor-grid">
-            <div class="field">
-              <label for="codeDec">Unicode code (decimal)</label>
-              <input id="codeDec" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="169">
-              <p id="codeDecMessage" class="field-message" aria-live="polite"></p>
-            </div>
-            <div class="field">
-              <label for="codeHex">Unicode code (hex)</label>
-              <input id="codeHex" type="text" autocomplete="off" spellcheck="false" placeholder="0xA9">
-              <p id="codeHexMessage" class="field-message" aria-live="polite"></p>
-            </div>
-          </div>
-          <p id="codeMessage" class="field-message" aria-live="polite"></p>
-
-          <div class="field">
-            <label for="entityInput">HTML entity <span class="label-note">(without &amp; and ;)</span></label>
-            <div class="entity-wrap">
-              <input id="entityInput" type="text" autocomplete="off" spellcheck="false" placeholder="copy">
-              <div id="entitySuggestions" class="suggestions" hidden></div>
-            </div>
+            <p id="codeDecMessage" class="field-message" aria-live="polite"></p>
+            <p id="codeHexMessage" class="field-message" aria-live="polite"></p>
+            <p id="codeMessage" class="field-message" aria-live="polite"></p>
             <p id="entityMessage" class="entity-info" aria-live="polite"></p>
-            <div id="entityChips" class="chips"></div>
           </div>
-
+          <div id="entityChips" class="chips"></div>
           <div id="preview" class="preview" aria-label="What the key sends"></div>
 
           <div class="editor-links">

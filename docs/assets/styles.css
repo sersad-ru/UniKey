@@ -171,6 +171,15 @@ main { padding-top: 24px; padding-bottom: 48px; }
 .test-readout strong { color: var(--text); }
 
 .files-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-muted); }
+.files-row .filename-input {
+  flex: 0 1 320px;
+  min-width: 180px;
+  width: 320px;
+  padding: 5px 8px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 20px;
+}
 
 .message {
   margin-top: 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px;
@@ -247,8 +256,26 @@ input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px 
 input:disabled, button:disabled { cursor: not-allowed; }
 input:disabled { opacity: 0.6; }
 
-.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 480px) { .editor-grid { grid-template-columns: 1fr; } }
+.char-code-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.char-col { flex: 0 0 auto; width: 108px; display: flex; flex-direction: column; gap: 6px; }
+.char-col label { display: block; font-weight: 600; font-size: 13px; margin: 0; line-height: 20px; }
+.char-code-row .char-box {
+  width: 108px;
+  height: 108px;
+  padding: 0 4px;
+  font-size: 30px;
+  line-height: 104px;
+  text-align: center;
+}
+.paste-btn { width: 108px; padding: 4px 4px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.code-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.field-compact { margin-bottom: 0; }
+.field-compact label { font-size: 13px; line-height: 20px; margin-bottom: 2px; }
+.field-compact .label-note { font-size: 12px; line-height: 1; }
+.field-compact input[type="text"] { height: 32px; padding: 4px 8px; font-size: 13px; line-height: 18px; }
+.editor-messages { margin-top: 8px; }
+.editor-messages .field-message, .editor-messages .entity-info { margin-top: 2px; min-height: 0; }
+.editor-messages .field-message:empty, .editor-messages .entity-info:empty { display: none; }
 .input-row { display: flex; gap: 8px; align-items: stretch; }
 .input-row input { flex: 1 1 auto; }
 .char-input { font-size: 22px; text-align: center; line-height: 26px; }
@@ -284,7 +311,7 @@ input:disabled { opacity: 0.6; }
 .suggestions .sugg-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 .suggestions .sugg-val { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; margin-bottom: 8px; min-height: 22px; }
 .chip {
   border: 1px solid var(--border); background: var(--bg-subtle); color: var(--accent);
   border-radius: 2em; padding: 1px 9px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -294,7 +321,7 @@ input:disabled { opacity: 0.6; }
 
 .preview {
   border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle);
-  padding: 10px 12px; font-size: 12px; display: grid; gap: 6px; margin-bottom: 12px;
+  padding: 10px 12px; font-size: 12px; display: grid; gap: 6px; margin-top: 62px; margin-bottom: 12px;
 }
 .preview-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .preview-label { color: var(--muted); min-width: 64px; font-weight: 600; }
