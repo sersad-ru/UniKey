@@ -5,11 +5,11 @@
 (function (root) {
   'use strict';
 
-  var KEY_COUNT = 16;
-  var MAX_CODE = 0x10FFFF;
-  var MAX_COMMAND_LENGTH = 31;
-  var ENTITY_SIZE = 28;
-  var FORMAT_VERSION = 1;
+  const KEY_COUNT = 16;
+  const MAX_CODE = 0x10FFFF;
+  const MAX_COMMAND_LENGTH = 31;
+  const ENTITY_SIZE = 28;
+  const FORMAT_VERSION = 1;
 
   function maxEntityLength(key) {
     // Command is eN=S. 31 characters total: eN= is 3 chars for N 0..9 and 4 for 10..15.
@@ -36,36 +36,36 @@
   }
 
   function parseDecimal(text) {
-    var s = String(text == null ? '' : text).trim();
+    const s = String(text == null ? '' : text).trim();
     if (!/^[0-9]+$/.test(s)) return { ok: false, error: 'format' };
     if (s.length > 10) return { ok: false, error: 'out-of-range' };
-    var code = Number(s);
-    var check = checkCode(code);
+    const code = Number(s);
+    const check = checkCode(code);
     return check.ok ? { ok: true, code: code, warning: check.warning } : { ok: false, error: check.error };
   }
 
   function parseHex(text) {
-    var s = String(text == null ? '' : text).trim();
+    let s = String(text == null ? '' : text).trim();
     if (/^0x/i.test(s)) s = s.slice(2);
     if (!/^[0-9a-fA-F]+$/.test(s)) return { ok: false, error: 'format' };
     if (s.length > 8) return { ok: false, error: 'out-of-range' };
-    var code = parseInt(s, 16);
-    var check = checkCode(code);
+    const code = parseInt(s, 16);
+    const check = checkCode(code);
     return check.ok ? { ok: true, code: code, warning: check.warning } : { ok: false, error: check.error };
   }
 
   function parseOneCodePoint(text) {
-    var s = String(text == null ? '' : text);
+    const s = String(text == null ? '' : text);
     if (s.length === 0) return { ok: false, error: 'empty' };
-    var all = Array.from(s);
-    var trimmed = s.trim();
-    var chosen;
+    const all = Array.from(s);
+    const trimmed = s.trim();
+    let chosen;
     if (trimmed.length === 0) {
       // The input is only whitespace: accept it when it is exactly one character (e.g. a space).
       if (all.length === 1) chosen = all[0];
       else return { ok: false, error: 'multiple' };
     } else {
-      var trimmedPoints = Array.from(trimmed);
+      const trimmedPoints = Array.from(trimmed);
       if (trimmedPoints.length !== 1) return { ok: false, error: 'multiple' };
       chosen = trimmedPoints[0];
     }
@@ -73,14 +73,14 @@
   }
 
   function normalizeEntity(raw) {
-    var s = String(raw == null ? '' : raw).trim();
+    let s = String(raw == null ? '' : raw).trim();
     while (s.charAt(0) === '&') s = s.slice(1);
     while (s.charAt(s.length - 1) === ';') s = s.slice(0, -1);
     return s;
   }
 
   function checkEntity(key, entity) {
-    var s = String(entity == null ? '' : entity);
+    const s = String(entity == null ? '' : entity);
     if (s.length === 0) return { ok: true, error: null };
     if (s.length > maxEntityLength(key)) {
       return { ok: false, error: 'too-long', max: maxEntityLength(key) };
@@ -90,25 +90,25 @@
   }
 
   function sortEntityNames(a, b) {
-    var al = a === a.toLowerCase() ? 0 : 1;
-    var bl = b === b.toLowerCase() ? 0 : 1;
+    const al = a === a.toLowerCase() ? 0 : 1;
+    const bl = b === b.toLowerCase() ? 0 : 1;
     if (al !== bl) return al - bl;
     if (a.length !== b.length) return a.length - b.length;
     return a < b ? -1 : a > b ? 1 : 0;
   }
 
   function buildEntityIndex(entities) {
-    var byName = new Map();
-    var byCode = new Map();
+    const byName = new Map();
+    const byCode = new Map();
     if (Array.isArray(entities)) {
-      for (var i = 0; i < entities.length; i++) {
-        var row = entities[i];
+      for (let i = 0; i < entities.length; i++) {
+        const row = entities[i];
         if (!Array.isArray(row) || typeof row[0] !== 'string') continue;
-        var name = row[0];
-        var val = row[1];
-        var cps = Array.isArray(val) ? val.slice() : [val];
+        const name = row[0];
+        const val = row[1];
+        const cps = Array.isArray(val) ? val.slice() : [val];
         if (!cps.length || !cps.every(Number.isInteger)) continue;
-        var entry = { name: name, codepoints: cps, code: cps.length === 1 ? cps[0] : null, multi: cps.length > 1 };
+        const entry = { name: name, codepoints: cps, code: cps.length === 1 ? cps[0] : null, multi: cps.length > 1 };
         byName.set(name, entry);
         if (entry.code !== null) {
           if (!byCode.has(entry.code)) byCode.set(entry.code, []);
@@ -127,38 +127,38 @@
   }
 
   function parseKeyLine(line) {
-    var m = /^Key_(\d+):\s*(\d+)\s*\(0x([0-9A-Fa-f]+)\)/.exec(line);
+    const m = /^Key_(\d+):\s*(\d+)\s*\(0x([0-9A-Fa-f]+)\)/.exec(line);
     if (!m) return null;
-    var key = Number(m[1]);
+    const key = Number(m[1]);
     if (key < 0 || key >= KEY_COUNT) return null;
-    var dec = Number(m[2]);
-    var hex = parseInt(m[3], 16);
-    var code = Number.isSafeInteger(dec) ? dec : hex;
-    var em = /"&([^;]*);"\s*$/.exec(line);
+    const dec = Number(m[2]);
+    const hex = parseInt(m[3], 16);
+    const code = Number.isSafeInteger(dec) ? dec : hex;
+    const em = /"&([^;]*);"\s*$/.exec(line);
     return { key: key, code: code, entity: em ? em[1] : '' };
   }
 
   function parseConfigLine(line) {
-    var key = parseKeyLine(line);
+    const key = parseKeyLine(line);
     if (key) return { type: 'key', key: key.key, code: key.code, entity: key.entity };
-    var gm = /^Green light for\s+(WIN|GNOME)\b/.exec(line);
+    const gm = /^Green light for\s+(WIN|GNOME)\b/.exec(line);
     if (gm) return { type: 'green', greenWin: gm[1] === 'WIN' };
-    var tm = /^Test mode:\s*(ON|OFF)\b/.exec(line);
+    const tm = /^Test mode:\s*(ON|OFF)\b/.exec(line);
     if (tm) return { type: 'test', testMode: tm[1] === 'ON' };
-    var vm = /^UniKey\s+(v[0-9.]+)/.exec(line);
+    const vm = /^UniKey\s+(v[0-9.]+)/.exec(line);
     if (vm) return { type: 'version', version: vm[1] };
-    var bm = /^BuildID:\s*(\S+)/.exec(line);
+    const bm = /^BuildID:\s*(\S+)/.exec(line);
     if (bm) return { type: 'build', buildId: bm[1] };
     return null;
   }
 
   function parseTestLine(line) {
-    var m = /^Mode is:\s*"(Win|Gnome|HTML)"\.\s*Presed\s+Key_(\d+)\s*=\s*0x([0-9A-Fa-f]+)\s*\((\d+)\)(?:\s*"&([^;]*);")?/.exec(line);
+    const m = /^Mode is:\s*"(Win|Gnome|HTML)"\.\s*Presed\s+Key_(\d+)\s*=\s*0x([0-9A-Fa-f]+)\s*\((\d+)\)(?:\s*"&([^;]*);")?/.exec(line);
     if (!m) return null;
-    var key = Number(m[2]);
+    const key = Number(m[2]);
     if (key < 0 || key >= KEY_COUNT) return null;
-    var dec = Number(m[4]);
-    var hex = parseInt(m[3], 16);
+    const dec = Number(m[4]);
+    const hex = parseInt(m[3], 16);
     return {
       mode: m[1],
       key: key,
@@ -168,9 +168,9 @@
   }
 
   function modeOutput(code, entity) {
-    var c = Number.isInteger(code) ? code : 0;
-    var e = String(entity == null ? '' : entity);
-    var hex = c.toString(16).toUpperCase();
+    const c = Number.isInteger(code) ? code : 0;
+    const e = String(entity == null ? '' : entity);
+    const hex = c.toString(16).toUpperCase();
     return {
       win: 'Alt + 0' + String(c) + ' (keypad)',
       gnome: 'Ctrl+Shift+u ' + hex + ' Enter',
@@ -179,9 +179,9 @@
   }
 
   function makeExport(device, date) {
-    var keys = [];
-    for (var i = 0; i < KEY_COUNT; i++) {
-      var k = device.keys[i] || { code: 0, entity: '' };
+    const keys = [];
+    for (let i = 0; i < KEY_COUNT; i++) {
+      const k = device.keys[i] || { code: 0, entity: '' };
       keys.push({ key: i, code: k.code, entity: k.entity || '' });
     }
     return {
@@ -194,8 +194,8 @@
   }
 
   function validateImport(obj) {
-    var errors = [];
-    var warnings = [];
+    const errors = [];
+    const warnings = [];
     function err(code, key, detail) { errors.push({ code: code, key: key, detail: detail || null }); }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
       err('not-object');
@@ -203,31 +203,31 @@
     }
     if (obj.formatVersion !== FORMAT_VERSION) err('format-version', null, obj.formatVersion);
     if (obj.greenMode !== 'WIN' && obj.greenMode !== 'GNOME') err('green-mode');
-    var keys = [];
-    var seen = Object.create(null);
+    const keys = [];
+    const seen = Object.create(null);
     if (!Array.isArray(obj.keys)) {
       err('keys-missing');
     } else {
-      for (var i = 0; i < obj.keys.length; i++) {
-        var raw = obj.keys[i];
+      for (let i = 0; i < obj.keys.length; i++) {
+        const raw = obj.keys[i];
         if (!raw || typeof raw !== 'object') { err('key-entry', null, i + 1); continue; }
-        var key = raw.key;
+        const key = raw.key;
         if (!Number.isInteger(key) || key < 0 || key >= KEY_COUNT) { err('key-number', null, raw.key); continue; }
         if (seen[key]) { err('duplicate-key', key); continue; }
         seen[key] = true;
-        var ck = checkCode(raw.code);
+        const ck = checkCode(raw.code);
         if (!ck.ok) { err('code', key, ck.error); continue; }
         if (ck.warning === 'zero') warnings.push({ code: 'zero', key: key });
-        var entity = raw.entity == null ? '' : raw.entity;
+        const entity = raw.entity == null ? '' : raw.entity;
         if (typeof entity !== 'string') { err('entity-type', key); continue; }
         if (/[&]/.test(entity)) { err('entity-bad-char', key); continue; }
-        var ce = checkEntity(key, entity);
+        const ce = checkEntity(key, entity);
         if (!ce.ok) { err('entity', key, ce.error); continue; }
         keys.push({ key: key, code: raw.code, entity: entity });
       }
       if (obj.keys.length !== KEY_COUNT) err('keys-length', null, obj.keys.length);
     }
-    for (var k = 0; k < KEY_COUNT; k++) if (!seen[k]) err('missing-key', k);
+    for (let k = 0; k < KEY_COUNT; k++) if (!seen[k]) err('missing-key', k);
     if (errors.length) return { ok: false, errors: errors, warnings: warnings, config: null };
     keys.sort(function (a, b) { return a.key - b.key; });
     return {
@@ -239,10 +239,10 @@
   }
 
   function computeImportDiff(imported, device) {
-    var changes = [];
-    for (var i = 0; i < KEY_COUNT; i++) {
-      var imp = imported.keys[i];
-      var cur = device.keys[i] || { code: 0, entity: '' };
+    const changes = [];
+    for (let i = 0; i < KEY_COUNT; i++) {
+      const imp = imported.keys[i];
+      const cur = device.keys[i] || { code: 0, entity: '' };
       if (imp.code !== cur.code || imp.entity !== (cur.entity || '')) {
         changes.push({
           key: i,

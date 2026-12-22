@@ -5,10 +5,10 @@
 (function () {
   'use strict';
 
-  var C = window.UniKeyCore;
-  var LANG = document.documentElement.lang === 'ru' ? 'ru' : 'en';
+  const C = window.UniKeyCore;
+  const LANG = document.documentElement.lang === 'ru' ? 'ru' : 'en';
 
-  var T = {
+  const T = {
     en: {
       unsupported: 'Web Serial API is not available in this browser. Use a desktop Chrome, Edge or Firefox (151+) over HTTPS or localhost.',
       disconnected: 'Disconnected',
@@ -192,9 +192,9 @@
   };
 
   function t(key, params) {
-    var s = (T[LANG] && T[LANG][key]) || T.en[key] || key;
+    let s = (T[LANG] && T[LANG][key]) || T.en[key] || key;
     if (params) {
-      for (var k in params) {
+      for (const k in params) {
         if (Object.prototype.hasOwnProperty.call(params, k)) {
           s = s.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
         }
@@ -203,9 +203,9 @@
     return s;
   }
 
-  var $ = function (id) { return document.getElementById(id); };
+  const $ = function (id) { return document.getElementById(id); };
 
-  var els = {
+  const els = {
     statusPill: $('statusPill'),
     statusText: $('statusText'),
     connectBtn: $('connectBtn'),
@@ -257,7 +257,7 @@
     modalActions: $('modalActions')
   };
 
-  var state = {
+  const state = {
     supported: !!(navigator.serial && navigator.serial.requestPort),
     port: null,
     reader: null,
@@ -286,7 +286,7 @@
 
   /* ---------- Logging ---------- */
   function nowTime() {
-    var d = new Date();
+    const d = new Date();
     function p(n) { return String(n).padStart(2, '0'); }
     return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
@@ -294,12 +294,12 @@
   function addLog(dir, text) {
     state.logEntries.push({ dir: dir, text: text, time: nowTime() });
     if (state.logEntries.length > 1000) state.logEntries.shift();
-    var line = document.createElement('span');
+    const line = document.createElement('span');
     line.className = 'log-line log-' + dir;
-    var time = document.createElement('span');
+    const time = document.createElement('span');
     time.className = 'log-time';
     time.textContent = '[' + nowTime() + ']';
-    var marker = document.createElement('span');
+    const marker = document.createElement('span');
     marker.className = 'log-dir';
     marker.textContent = dir === 'tx' ? 'TX' : dir === 'rx' ? 'RX' : dir === 'error' ? 'ERR' : 'INFO';
     line.appendChild(time);
@@ -340,7 +340,7 @@
   /* ---------- Modal ---------- */
   function confirmDialog(title, body, buttons) {
     return new Promise(function (resolve) {
-      var settled = false;
+      let settled = false;
       function finish(value) {
         if (settled) return;
         settled = true;
@@ -361,7 +361,7 @@
       els.modalTitle.textContent = title;
       els.modalBody.textContent = '';
       if (typeof body === 'string') {
-        var p = document.createElement('p');
+        const p = document.createElement('p');
         p.textContent = body;
         els.modalBody.appendChild(p);
       } else if (body) {
@@ -369,7 +369,7 @@
       }
       els.modalActions.textContent = '';
       buttons.forEach(function (b) {
-        var btn = document.createElement('button');
+        const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn' + (b.primary ? ' btn-primary' : '') + (b.danger ? ' btn-danger' : '');
         btn.textContent = b.label;
@@ -389,7 +389,7 @@
   /* ---------- Serial helpers ---------- */
   function serialWrite(text) {
     if (!state.writer) throw new Error(t('noConnection'));
-    var data = text + '\r\n';
+    const data = text + '\r\n';
     logTx(text);
     return state.writer.write(new TextEncoder().encode(data));
   }
@@ -400,21 +400,21 @@
     if (!line.length) return;
     logRx(line);
     // Test-mode press line: update UI live
-    var tp = C.parseTestLine(line);
+    const tp = C.parseTestLine(line);
     if (tp) {
       handleTestPress(tp);
       return;
     }
     if (state.queryCollector) {
-      var collector = state.queryCollector;
+      const collector = state.queryCollector;
       collector(line);
       return;
     }
     // Resolve pending waiters based on line type
-    var cfg = C.parseConfigLine(line);
-    for (var i = 0; i < state.pending.length; i++) {
-      var w = state.pending[i];
-      var done = false;
+    const cfg = C.parseConfigLine(line);
+    for (let i = 0; i < state.pending.length; i++) {
+      const w = state.pending[i];
+      let done = false;
       if (w.cmd === '?' && (cfg || /^Use "h"/.test(line))) done = true;
       if (w.cmd === 'h' && /^--- --- ---/.test(line)) done = true;
       if (w.cmd === 'l' && /^└/.test(line)) done = true;
@@ -436,14 +436,14 @@
     state.readLoopActive = true;
     while (state.port && state.port.readable && state.reader) {
       try {
-        var result = await state.reader.read();
+        const result = await state.reader.read();
         if (result.done) break;
         if (result.value) {
-          var chunk = state.decoder.decode(result.value, { stream: true });
+          const chunk = state.decoder.decode(result.value, { stream: true });
           state.lineBuffer += chunk;
-          var idx;
+          let idx;
           while ((idx = state.lineBuffer.indexOf('\n')) >= 0) {
-            var line = state.lineBuffer.slice(0, idx).replace(/\r$/, '');
+            const line = state.lineBuffer.slice(0, idx).replace(/\r$/, '');
             state.lineBuffer = state.lineBuffer.slice(idx + 1);
             dispatchLine(line);
           }
@@ -467,7 +467,7 @@
     state.connecting = true;
     renderStatus();
     try {
-      var port = await navigator.serial.requestPort();
+      const port = await navigator.serial.requestPort();
       state.port = port;
       await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
       state.writer = port.writable.getWriter();
@@ -504,10 +504,10 @@
 
   async function handshake() {
     // The Arduino resets on port open and prints a boot banner. Ask '?' a few times until valid config appears.
-    for (var attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       await delay(attempt === 0 ? 400 : 700);
       try {
-        var info = await queryConfig();
+        const info = await queryConfig();
         if (info) {
           state.device = info;
           addLog('info', 'Device synchronized: ' + (info.version || 'UniKey') + (info.buildId ? ' (' + info.buildId + ')' : ''));
@@ -527,11 +527,11 @@
   async function queryConfig() {
     if (state.queryBusy) return state.lastQuery || null;
     state.queryBusy = true;
-    var lines = [];
-    var done = false;
-    var resolveCollector;
-    var collectorPromise = new Promise(function (resolve) { resolveCollector = resolve; });
-    var timer = setTimeout(function () {
+    const lines = [];
+    let done = false;
+    let resolveCollector;
+    const collectorPromise = new Promise(function (resolve) { resolveCollector = resolve; });
+    const timer = setTimeout(function () {
       if (!done) {
         done = true;
         state.queryCollector = null;
@@ -540,7 +540,7 @@
     }, 2500);
     state.queryCollector = function (line) {
       lines.push(line);
-      var info = C.parseConfigLine(line);
+      const info = C.parseConfigLine(line);
       if ((info && info.type === 'test') || /^Use "h"/.test(line) || /^\*\*\* Error/.test(line)) {
         if (!done) {
           done = true;
@@ -562,10 +562,10 @@
     await collectorPromise;
     state.queryBusy = false;
     if (!lines.length) return null;
-    var info = { version: '', buildId: '', greenWin: true, testMode: false, keys: [] };
-    var keyMap = {};
+    const info = { version: '', buildId: '', greenWin: true, testMode: false, keys: [] };
+    const keyMap = {};
     lines.forEach(function (line) {
-      var parsed = C.parseConfigLine(line);
+      const parsed = C.parseConfigLine(line);
       if (!parsed) return;
       if (parsed.type === 'key') {
         keyMap[parsed.key] = { code: parsed.code, entity: parsed.entity };
@@ -580,7 +580,7 @@
       }
     });
     if (Object.keys(keyMap).length !== 16) return null;
-    for (var i = 0; i < 16; i++) {
+    for (let i = 0; i < 16; i++) {
       if (!keyMap[i]) return null;
       info.keys[i] = keyMap[i];
     }
@@ -591,10 +591,10 @@
   async function refreshFromDevice(silent) {
     if (!state.connected) return;
     try {
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) {
         state.device = info;
-        for (var dk in state.drafts) {
+        for (const dk in state.drafts) {
           if (Object.prototype.hasOwnProperty.call(state.drafts, dk)) {
             if (!isDraftKey(dk)) delete state.drafts[dk];
           }
@@ -653,7 +653,7 @@
     state.testPressedKey = tp.key;
     state.testLast = tp;
     renderKeypad();
-    var ch = C.codeToString(tp.code);
+    const ch = C.codeToString(tp.code);
     els.testReadout.textContent = t('testPress', {
       n: tp.key,
       char: ch,
@@ -674,7 +674,7 @@
     try {
       await serialWrite('t');
       await delay(450);
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) {
         state.device.testMode = info.testMode;
         state.device.greenWin = info.greenWin;
@@ -701,7 +701,7 @@
     try {
       await serialWrite('g');
       await delay(450);
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) {
         state.device.greenWin = info.greenWin;
         state.device.keys = info.keys;
@@ -718,7 +718,7 @@
 
   async function resetToDefaults() {
     if (!state.connected || state.busy) return;
-    var answer = await confirmDialog(t('confirmTitleReset'), t('confirmBodyReset'), [
+    const answer = await confirmDialog(t('confirmTitleReset'), t('confirmBodyReset'), [
       { label: t('confirmReset'), value: 'reset', danger: true },
       { label: t('confirmNoReset'), value: 'cancel' }
     ]);
@@ -727,7 +727,7 @@
     try {
       await serialWrite('&F');
       await delay(600);
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) state.device = info;
       state.drafts = {};
       state.selectedKey = null;
@@ -744,25 +744,25 @@
   /* ---------- Drafts & apply ---------- */
   function currentKeyDraft(key) {
     if (state.drafts[key]) return state.drafts[key];
-    var base = state.device ? state.device.keys[key] : { code: 0, entity: '' };
+    const base = state.device ? state.device.keys[key] : { code: 0, entity: '' };
     return { code: base.code, entity: base.entity || '' };
   }
 
   function isDraftKey(key) {
     if (!state.drafts[key]) return false;
     if (!state.device) return false;
-    var base = state.device.keys[key];
+    const base = state.device.keys[key];
     return state.drafts[key].code !== base.code || (state.drafts[key].entity || '') !== (base.entity || '');
   }
 
   function draftCount() {
-    var n = 0;
-    for (var i = 0; i < 16; i++) if (isDraftKey(i)) n++;
+    let n = 0;
+    for (let i = 0; i < 16; i++) if (isDraftKey(i)) n++;
     return n;
   }
 
   function setDraft(key, code, entity) {
-    var base = state.device ? state.device.keys[key] : { code: 0, entity: '' };
+    const base = state.device ? state.device.keys[key] : { code: 0, entity: '' };
     if (code === base.code && (entity || '') === (base.entity || '')) {
       delete state.drafts[key];
     } else {
@@ -776,13 +776,13 @@
     if (!state.connected || !state.device || !keys.length) return;
     if (state.busy) return;
     state.busy = true;
-    var applied = 0;
+    let applied = 0;
     try {
-      for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        var draft = currentKeyDraft(key);
-        var base = state.device.keys[key];
-        var cmd = 'k' + key + '=' + draft.code;
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const draft = currentKeyDraft(key);
+        const base = state.device.keys[key];
+        const cmd = 'k' + key + '=' + draft.code;
         await serialWrite(cmd);
         await delay(450);
         if ((draft.entity || '') !== (base.entity || '')) {
@@ -793,7 +793,7 @@
         delete state.drafts[key];
         applied++;
       }
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) state.device = info;
       logInfo(t('bannerApplied', { count: applied }));
       setBanner(t('bannerApplied', { count: applied }), '');
@@ -814,36 +814,36 @@
 
   async function applyAll() {
     if (!state.connected || state.busy) return;
-    var keys = [];
-    for (var i = 0; i < 16; i++) if (isDraftKey(i)) keys.push(i);
+    const keys = [];
+    for (let i = 0; i < 16; i++) if (isDraftKey(i)) keys.push(i);
     if (!keys.length) {
       setBanner(t('noChanges'), '');
       return;
     }
     // Validate every draft before sending
-    for (var j = 0; j < keys.length; j++) {
-      var k = keys[j];
-      var d = state.drafts[k];
-      var ck = C.checkCode(d.code);
+    for (let j = 0; j < keys.length; j++) {
+      const k = keys[j];
+      const d = state.drafts[k];
+      const ck = C.checkCode(d.code);
       if (!ck.ok) { setMessage('Key_' + k + ': ' + codeErrorText(ck.error)); return; }
-      var ce = C.checkEntity(k, d.entity || '');
+      const ce = C.checkEntity(k, d.entity || '');
       if (!ce.ok) { setMessage('Key_' + k + ': ' + entityErrorText(ce, k)); return; }
     }
-    var list = document.createElement('ul');
+    const list = document.createElement('ul');
     list.className = 'diff-list';
     keys.forEach(function (k) {
-      var d = state.drafts[k];
-      var base = state.device.keys[k];
-      var li = document.createElement('li');
+      const d = state.drafts[k];
+      const base = state.device.keys[k];
+      const li = document.createElement('li');
       li.textContent = 'Key_' + k + ': ' + base.code + ' "' + (base.entity || '') + '" → ' + d.code + ' "' + (d.entity || '') + '"';
       list.appendChild(li);
     });
-    var body = document.createElement('div');
-    var p = document.createElement('p');
+    const body = document.createElement('div');
+    const p = document.createElement('p');
     p.textContent = t('confirmBodyApplyAll');
     body.appendChild(p);
     body.appendChild(list);
-    var answer = await confirmDialog(t('confirmTitleApplyAll'), body, [
+    const answer = await confirmDialog(t('confirmTitleApplyAll'), body, [
       { label: t('confirmCancel'), value: 'cancel' },
       { label: t('applyAllBtn'), value: 'apply', primary: true }
     ]);
@@ -888,9 +888,9 @@
     }
     els.editorEmpty.hidden = true;
     els.editorForm.hidden = false;
-    var key = state.selectedKey;
+    const key = state.selectedKey;
     els.keyTitle.textContent = t('keyTitle', { n: key });
-    var draft = currentKeyDraft(key);
+    const draft = currentKeyDraft(key);
     state.editorCode = draft.code;
     state.editorCodeValid = C.checkCode(draft.code).ok;
     state.editorEntity = draft.entity || '';
@@ -912,7 +912,7 @@
   function validateEditor() {
     if (state.selectedKey === null) return false;
     if (!state.editorCodeValid) return false;
-    var ce = C.checkEntity(state.selectedKey, state.editorEntity);
+    const ce = C.checkEntity(state.selectedKey, state.editorEntity);
     if (!ce.ok) {
       setEntityMessage(entityErrorText(ce, state.selectedKey), '');
       return false;
@@ -922,18 +922,18 @@
 
   function updateEditorPreview() {
     if (state.selectedKey === null) return;
-    var code = state.editorCode;
-    var entity = state.editorEntity;
-    var ch = C.codeToString(code);
-    var out = C.modeOutput(code, entity);
+    const code = state.editorCode;
+    const entity = state.editorEntity;
+    const ch = C.codeToString(code);
+    const out = C.modeOutput(code, entity);
     els.preview.textContent = '';
     function row(label, value) {
-      var div = document.createElement('div');
+      const div = document.createElement('div');
       div.className = 'preview-row';
-      var l = document.createElement('span');
+      const l = document.createElement('span');
       l.className = 'preview-label';
       l.textContent = label;
-      var c = document.createElement('code');
+      const c = document.createElement('code');
       c.textContent = value;
       div.appendChild(l);
       div.appendChild(c);
@@ -949,18 +949,18 @@
 
   function updateEntityHints() {
     if (state.selectedKey === null) return;
-    var key = state.selectedKey;
-    var code = state.editorCode;
-    var entity = state.editorEntity;
-    var idx = state.entityIndex;
-    var chips = [];
+    const key = state.selectedKey;
+    const code = state.editorCode;
+    const entity = state.editorEntity;
+    const idx = state.entityIndex;
+    let chips = [];
     if (idx && code >= 0) {
       chips = idx.lookupCode(code);
     }
     els.entityChips.textContent = '';
     if (chips.length) {
       chips.slice(0, 12).forEach(function (name) {
-        var b = document.createElement('button');
+        const b = document.createElement('button');
         b.type = 'button';
         b.className = 'chip';
         b.textContent = '&' + name + ';';
@@ -976,13 +976,13 @@
     } else if (!entity) {
       setEntityMessage(t('entityNone'), 'muted');
     }
-    var ce = C.checkEntity(key, entity);
+    const ce = C.checkEntity(key, entity);
     if (!ce.ok) {
       setEntityMessage(entityErrorText(ce, key), '');
       return;
     }
     if (!entity) return;
-    var found = idx ? idx.lookupName(entity) : null;
+    const found = idx ? idx.lookupName(entity) : null;
     if (found) {
       if (found.multi) {
         setEntityMessage(t('entityFoundMulti', { name: found.name }), 'warning');
@@ -996,27 +996,27 @@
 
   function onCharInput() {
     if (state.selectedKey === null) return;
-    var raw = els.charInput.value;
+    const raw = els.charInput.value;
     if (raw === '') { setCharMessage(''); return; }
-    var r = C.parseOneCodePoint(raw);
+    const r = C.parseOneCodePoint(raw);
     if (!r.ok) {
       setCharMessage(t('charMultiple'), '');
       return;
     }
-    var ch = C.codeToString(r.code);
+    const ch = C.codeToString(r.code);
     setCharMessage(t('charOk', { char: ch, code: C.formatCode(r.code) }), 'ok');
     setEditorCode(r.code, 'char');
   }
 
   function setEditorCode(code, source) {
-    var check = C.checkCode(code);
+    const check = C.checkCode(code);
     state.editorCodeValid = check.ok;
     state.editorCode = code;
     if (source !== 'dec') els.codeDec.value = check.ok ? String(code) : els.codeDec.value;
     if (source !== 'hex') els.codeHex.value = check.ok ? '0x' + code.toString(16).toUpperCase() : els.codeHex.value;
     if (source !== 'char') els.charInput.value = check.ok ? C.codeToString(code) : '';
     if (!check.ok) {
-      var msg = codeErrorText(check.error);
+      const msg = codeErrorText(check.error);
       if (source === 'dec') setCodeMessage(els.codeDecMessage, msg, '');
       else if (source === 'hex') setCodeMessage(els.codeHexMessage, msg, '');
       else setCodeMessage(els.codeMessage, msg, '');
@@ -1029,11 +1029,11 @@
     if (check.warning === 'zero') setCodeMessage(els.codeMessage, t('codeZero'), 'warning');
     else setCodeMessage(els.codeMessage, t('codeOk', { char: C.codeToString(code) }), 'muted');
     if (source !== 'entity' && state.entityIndex) {
-      var known = state.entityIndex.lookupCode(code);
-      var current = state.editorEntity ? state.entityIndex.lookupName(state.editorEntity) : null;
-      var matchesCode = current && !current.multi && current.code === code;
+      const known = state.entityIndex.lookupCode(code);
+      const current = state.editorEntity ? state.entityIndex.lookupName(state.editorEntity) : null;
+      const matchesCode = current && !current.multi && current.code === code;
       if (!matchesCode) {
-        var nextEntity = known.length ? known[0] : '';
+        const nextEntity = known.length ? known[0] : '';
         state.editorEntity = nextEntity;
         els.entityInput.value = nextEntity;
       }
@@ -1044,7 +1044,7 @@
   }
 
   function onDecInput() {
-    var r = C.parseDecimal(els.codeDec.value);
+    const r = C.parseDecimal(els.codeDec.value);
     if (!r.ok) {
       if (els.codeDec.value.trim() === '') { setCodeMessage(els.codeDecMessage, ''); return; }
       setCodeMessage(els.codeDecMessage, r.error === 'format' ? t('decFormat') : codeErrorText(r.error), '');
@@ -1054,7 +1054,7 @@
   }
 
   function onHexInput() {
-    var r = C.parseHex(els.codeHex.value);
+    const r = C.parseHex(els.codeHex.value);
     if (!r.ok) {
       if (els.codeHex.value.trim() === '') { setCodeMessage(els.codeHexMessage, ''); return; }
       setCodeMessage(els.codeHexMessage, r.error === 'format' ? t('hexFormat') : codeErrorText(r.error), '');
@@ -1065,10 +1065,10 @@
 
   function onEntityInput() {
     if (state.selectedKey === null) return;
-    var name = C.normalizeEntity(els.entityInput.value);
+    const name = C.normalizeEntity(els.entityInput.value);
     state.editorEntity = name;
     els.entityInput.value = name;
-    var ce = C.checkEntity(state.selectedKey, name);
+    const ce = C.checkEntity(state.selectedKey, name);
     if (!ce.ok) {
       setEntityMessage(entityErrorText(ce, state.selectedKey), '');
       updateEditorPreview();
@@ -1076,7 +1076,7 @@
       return;
     }
     if (name) {
-      var found = state.entityIndex ? state.entityIndex.lookupName(name) : null;
+      const found = state.entityIndex ? state.entityIndex.lookupName(name) : null;
       if (found && !found.multi) {
         // Substituting the code changes the symbol; keep the input synchronized.
         if (state.editorCode !== found.code) {
@@ -1092,24 +1092,24 @@
   function saveEditorToDraft() {
     if (state.selectedKey === null) return;
     if (!state.editorCodeValid) return;
-    var ce = C.checkEntity(state.selectedKey, state.editorEntity);
+    const ce = C.checkEntity(state.selectedKey, state.editorEntity);
     if (!ce.ok) return;
     setDraft(state.selectedKey, state.editorCode, state.editorEntity);
   }
 
   function renderEntitySuggestions() {
     if (state.selectedKey === null) return;
-    var q = C.normalizeEntity(els.entityInput.value);
+    const q = C.normalizeEntity(els.entityInput.value);
     if (!q) { els.entitySuggestions.hidden = true; return; }
-    var idx = state.entityIndex;
+    const idx = state.entityIndex;
     if (!idx) { els.entitySuggestions.hidden = true; return; }
-    var matches = [];
-    var ql = q.toLowerCase();
+    let matches = [];
+    const ql = q.toLowerCase();
     idx.byName.forEach(function (entry, name) {
       if (name.toLowerCase().indexOf(ql) >= 0 && name !== q) matches.push(entry);
     });
     matches.sort(function (a, b) {
-      var as = a.name.toLowerCase().indexOf(ql), bs = b.name.toLowerCase().indexOf(ql);
+      const as = a.name.toLowerCase().indexOf(ql), bs = b.name.toLowerCase().indexOf(ql);
       if (as !== bs) return as - bs;
       if (a.name.length !== b.name.length) return a.name.length - b.name.length;
       return a.name < b.name ? -1 : 1;
@@ -1118,12 +1118,12 @@
     if (!matches.length) { els.entitySuggestions.hidden = true; return; }
     els.entitySuggestions.textContent = '';
     matches.forEach(function (entry) {
-      var b = document.createElement('button');
+      const b = document.createElement('button');
       b.type = 'button';
-      var n = document.createElement('span');
+      const n = document.createElement('span');
       n.className = 'sugg-name';
       n.textContent = '&' + entry.name + ';';
-      var v = document.createElement('span');
+      const v = document.createElement('span');
       v.className = 'sugg-val';
       v.textContent = entry.multi
         ? entry.codepoints.map(function (c) { return C.formatCode(c); }).join(' ')
@@ -1147,9 +1147,9 @@
       return;
     }
     try {
-      var text = await navigator.clipboard.readText();
+      const text = await navigator.clipboard.readText();
       if (!text) { setCharMessage(t('pasteEmpty'), ''); return; }
-      var r = C.parseOneCodePoint(text);
+      const r = C.parseOneCodePoint(text);
       if (!r.ok) {
         setCharMessage(r.error === 'multiple' ? t('pasteMultiple') : t('charMultiple'), '');
         return;
@@ -1164,8 +1164,8 @@
 
   /* ---------- Rendering ---------- */
   function renderStatus() {
-    var pill = els.statusPill;
-    var status = !state.connected ? (state.connecting ? 'connecting' : 'disconnected') : 'connected';
+    const pill = els.statusPill;
+    const status = !state.connected ? (state.connecting ? 'connecting' : 'disconnected') : 'connected';
     pill.className = 'status-pill status-' + status;
     els.statusText.textContent = t(status === 'connected' ? 'connected' : status === 'connecting' ? 'connecting' : 'disconnected');
     els.connectBtn.disabled = !state.supported || state.connected || state.connecting || state.busy;
@@ -1187,7 +1187,7 @@
     if (state.device) {
       els.deviceInfo.textContent = (state.device.version ? 'UniKey ' + state.device.version : 'UniKey') + (state.device.buildId ? ' · ' + state.device.buildId : '');
       els.greenButtons.forEach(function (b) {
-        var isWin = b.getAttribute('data-green') === 'WIN';
+        const isWin = b.getAttribute('data-green') === 'WIN';
         b.classList.toggle('is-active', isWin === !!state.device.greenWin);
         b.setAttribute('aria-pressed', isWin === !!state.device.greenWin ? 'true' : 'false');
       });
@@ -1202,7 +1202,7 @@
   }
 
   function renderHeader() {
-    var n = draftCount();
+    const n = draftCount();
     if (n > 0) {
       els.draftIndicator.hidden = false;
       els.draftIndicator.textContent = n === 1 ? t('draftCountOne') : t('draftCount', { count: n });
@@ -1215,9 +1215,9 @@
 
   function renderKeypad() {
     els.keypad.textContent = '';
-    for (var i = 0; i < 16; i++) {
-      var keyData = state.device ? currentKeyDraft(i) : { code: null, entity: '' };
-      var btn = document.createElement('button');
+    for (let i = 0; i < 16; i++) {
+      const keyData = state.device ? currentKeyDraft(i) : { code: null, entity: '' };
+      const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'key';
       btn.setAttribute('data-key', String(i));
@@ -1227,33 +1227,33 @@
       if (state.testPressedKey === i) btn.classList.add('is-pressed');
       btn.disabled = !state.device;
 
-      var idx = document.createElement('span');
+      const idx = document.createElement('span');
       idx.className = 'key-index';
       idx.textContent = 'k' + String(i).padStart(2, '0');
       btn.appendChild(idx);
 
-      var dot = document.createElement('span');
+      const dot = document.createElement('span');
       dot.className = 'key-draft';
       btn.appendChild(dot);
 
       if (state.device) {
-        var ch = document.createElement('span');
+        const ch = document.createElement('span');
         ch.className = 'key-char';
         ch.textContent = C.codeToString(keyData.code);
         btn.appendChild(ch);
-        var codeEl = document.createElement('span');
+        const codeEl = document.createElement('span');
         codeEl.className = 'key-code';
         codeEl.textContent = C.formatCode(keyData.code);
         btn.appendChild(codeEl);
         if (keyData.entity) {
-          var ent = document.createElement('span');
+          const ent = document.createElement('span');
           ent.className = 'key-entity';
           ent.textContent = '&' + keyData.entity + ';';
           ent.title = '&' + keyData.entity + ';';
           btn.appendChild(ent);
         }
       } else {
-        var ph = document.createElement('span');
+        const ph = document.createElement('span');
         ph.className = 'key-char muted';
         ph.textContent = '—';
         btn.appendChild(ph);
@@ -1280,21 +1280,21 @@
 
   /* ---------- Export / Import ---------- */
   function timestampName() {
-    var d = new Date();
+    const d = new Date();
     function p(n) { return String(n).padStart(2, '0'); }
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
   }
 
   async function exportConfig() {
     if (!state.connected || !state.device || state.busy) return;
-    var n = draftCount();
+    const n = draftCount();
     if (n > 0) {
-      var body = document.createElement('div');
-      var p = document.createElement('p');
+      const body = document.createElement('div');
+      const p = document.createElement('p');
       p.textContent = t('confirmBodyExport', { count: n });
       p.className = 'warn-text';
       body.appendChild(p);
-      var answer = await confirmDialog(t('confirmTitleExport'), body, [
+      const answer = await confirmDialog(t('confirmTitleExport'), body, [
         { label: t('confirmCancel'), value: 'cancel' },
         { label: t('confirmExport'), value: 'export', primary: true }
       ]);
@@ -1303,12 +1303,12 @@
     state.busy = true;
     try {
       // Always read the actual device state before exporting.
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) state.device = info;
-      var data = C.makeExport(state.device, new Date());
-      var blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
+      const data = C.makeExport(state.device, new Date());
+      const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
       a.href = url;
       a.download = t('exportName') + '-' + timestampName() + '.json';
       document.body.appendChild(a);
@@ -1326,20 +1326,20 @@
   }
 
   function showImportErrors(title, errors, warnings) {
-    var body = document.createElement('div');
-    var p = document.createElement('p');
+    const body = document.createElement('div');
+    const p = document.createElement('p');
     p.textContent = t('importErrors');
     body.appendChild(p);
-    var ul = document.createElement('ul');
+    const ul = document.createElement('ul');
     ul.className = 'error-list';
     errors.forEach(function (e) {
-      var li = document.createElement('li');
+      const li = document.createElement('li');
       li.textContent = e.key !== null && e.key !== undefined ? 'Key_' + e.key + ': ' + e.code : e.code;
       ul.appendChild(li);
     });
     body.appendChild(ul);
     if (warnings && warnings.length) {
-      var wp = document.createElement('p');
+      const wp = document.createElement('p');
       wp.textContent = t('importWarnings');
       body.appendChild(wp);
     }
@@ -1347,31 +1347,31 @@
   }
 
   async function onImportFileSelected() {
-    var file = els.importFile.files && els.importFile.files[0];
+    const file = els.importFile.files && els.importFile.files[0];
     els.importFile.value = '';
     if (!file || !state.connected || !state.device) return;
-    var text;
+    let text;
     try { text = await file.text(); } catch (e) { showImportErrors(t('confirmTitleImportErrors'), [{ code: 'read' }]); return; }
-    var obj;
+    let obj;
     try { obj = JSON.parse(text); } catch (e) { showImportErrors(t('confirmTitleImportErrors'), [{ code: t('invalidJson') }]); return; }
-    var validation = C.validateImport(obj);
+    const validation = C.validateImport(obj);
     if (!validation.ok) {
       showImportErrors(t('confirmTitleImportErrors'), validation.errors, validation.warnings);
       return;
     }
-    var diff = C.computeImportDiff(validation.config, state.device);
+    const diff = C.computeImportDiff(validation.config, state.device);
     if (!diff.keys.length && !diff.greenChanged) {
       setBanner(t('noChanges'), '');
       return;
     }
-    var body = document.createElement('div');
-    var p = document.createElement('p');
+    const body = document.createElement('div');
+    const p = document.createElement('p');
     p.textContent = t('confirmBodyImport');
     body.appendChild(p);
-    var ul = document.createElement('ul');
+    const ul = document.createElement('ul');
     ul.className = 'diff-list';
     if (diff.greenChanged) {
-      var gli = document.createElement('li');
+      const gli = document.createElement('li');
       gli.textContent = t('greenHeader', {
         from: diff.greenFrom ? 'WIN' : 'GNOME',
         to: diff.greenTo ? 'WIN' : 'GNOME'
@@ -1379,28 +1379,28 @@
       ul.appendChild(gli);
     }
     diff.keys.forEach(function (c) {
-      var li = document.createElement('li');
-      var from = C.codeToString(c.codeFrom) + ' ' + C.formatCode(c.codeFrom) + (c.entityFrom ? ' &' + c.entityFrom + ';' : '');
-      var to = C.codeToString(c.codeTo) + ' ' + C.formatCode(c.codeTo) + (c.entityTo ? ' &' + c.entityTo + ';' : '');
+      const li = document.createElement('li');
+      const from = C.codeToString(c.codeFrom) + ' ' + C.formatCode(c.codeFrom) + (c.entityFrom ? ' &' + c.entityFrom + ';' : '');
+      const to = C.codeToString(c.codeTo) + ' ' + C.formatCode(c.codeTo) + (c.entityTo ? ' &' + c.entityTo + ';' : '');
       li.textContent = t('importedHeader', { n: c.key, from: from, to: to });
       ul.appendChild(li);
     });
     body.appendChild(ul);
     if (draftCount() > 0) {
-      var warn = document.createElement('p');
+      const warn = document.createElement('p');
       warn.className = 'warn-text';
       warn.textContent = t('warningDraftDiscard');
       body.appendChild(warn);
     }
     if (validation.warnings.length) {
-      var wl = document.createElement('p');
+      const wl = document.createElement('p');
       wl.className = 'warn-text';
       wl.textContent = validation.warnings.map(function (w) {
         return w.code === 'zero' ? 'Key_' + w.key + ': ' + t('zeroWarning') : w.code;
       }).join('; ');
       body.appendChild(wl);
     }
-    var answer = await confirmDialog(t('confirmTitleImport'), body, [
+    const answer = await confirmDialog(t('confirmTitleImport'), body, [
       { label: t('confirmCancel'), value: 'cancel' },
       { label: t('confirmImport'), value: 'import', primary: true }
     ]);
@@ -1414,9 +1414,9 @@
         await serialWrite('g');
         await delay(450);
       }
-      for (var i = 0; i < validation.config.keys.length; i++) {
-        var k = validation.config.keys[i];
-        var cur = state.device.keys[i] || { code: 0, entity: '' };
+      for (let i = 0; i < validation.config.keys.length; i++) {
+        const k = validation.config.keys[i];
+        const cur = state.device.keys[i] || { code: 0, entity: '' };
         if (k.code !== cur.code) {
           await serialWrite('k' + i + '=' + k.code);
           await delay(450);
@@ -1427,9 +1427,9 @@
         }
       }
       await delay(300);
-      var info = await queryConfig();
+      const info = await queryConfig();
       if (info) state.device = info;
-      var mode = state.device ? (state.device.greenWin ? 'WIN' : 'GNOME') : (validation.config.greenWin ? 'WIN' : 'GNOME');
+      const mode = state.device ? (state.device.greenWin ? 'WIN' : 'GNOME') : (validation.config.greenWin ? 'WIN' : 'GNOME');
       setBanner(t('bannerImport', { count: diff.keys.length, mode: mode }), '');
       logInfo(LANG === 'ru' ? 'Импорт конфигурации выполнен.' : 'Configuration import completed.');
     } catch (err) {
@@ -1443,12 +1443,12 @@
 
   /* ---------- Terminal ---------- */
   async function runTerminalCommand(raw) {
-    var cmd = String(raw || '').trim();
+    const cmd = String(raw || '').trim();
     if (!cmd || !state.connected) return;
     if (state.commandHistory[state.commandHistory.length - 1] !== cmd) state.commandHistory.push(cmd);
     state.historyIndex = -1;
     if (cmd === '&F' || cmd === '&f') {
-      var answer = await confirmDialog(t('confirmTitleCommand'), t('confirmBodyCommand', { cmd: cmd }), [
+      const answer = await confirmDialog(t('confirmTitleCommand'), t('confirmBodyCommand', { cmd: cmd }), [
         { label: t('confirmCancel'), value: 'cancel' },
         { label: t('confirmSend'), value: 'send', danger: true }
       ]);
@@ -1458,8 +1458,8 @@
       await serialWrite(cmd);
       await delay(650);
       // Modifying commands invalidate local state; resynchronize from the device.
-      var modifying = /^([ke]|&[Ff])/.test(cmd);
-      var info = await queryConfig();
+      const modifying = /^([ke]|&[Ff])/.test(cmd);
+      const info = await queryConfig();
       if (info) {
         state.device = info;
         if (modifying) {
@@ -1477,8 +1477,8 @@
 
   /* ---------- Theme ---------- */
   function toggleTheme() {
-    var cur = document.documentElement.getAttribute('data-theme') || 'light';
-    var next = cur === 'dark' ? 'light' : 'dark';
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('unikey-theme', next); } catch (e) {}
   }
@@ -1543,7 +1543,7 @@
 
     els.terminalForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var value = els.terminalInput.value;
+      const value = els.terminalInput.value;
       els.terminalInput.value = '';
       runTerminalCommand(value);
     });
