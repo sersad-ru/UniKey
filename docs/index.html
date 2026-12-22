@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniKey Configurator</title>
+  <meta name="description" content="Web Serial configurator for the UniKey unicode keyboard.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('unikey-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved || (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 0A2.5 2.5 0 0 0 2 2.5V4H1.5A1.5 1.5 0 0 0 0 5.5v5A1.5 1.5 0 0 0 1.5 12H2v1.5A2.5 2.5 0 0 0 4.5 16h7a2.5 2.5 0 0 0 2.5-2.5V12h.5a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 14.5 4H14V2.5A2.5 2.5 0 0 0 11.5 0h-7ZM3.5 2.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1V4h-9V2.5ZM3 6h2v2H3V6Zm3 0h2v2H6V6Zm3 0h2v2H9V6Zm3 0h1v2h-1V6ZM3 9h2v1.5H3V9Zm3 0h2v1.5H6V9Zm3 0h2v1.5H9V9Zm3 0h1v1.5h-1V9Z"/></svg>
+        <span>UniKey Configurator</span>
+      </div>
+      <div class="header-actions">
+        <span id="draftIndicator" class="draft-indicator" hidden></span>
+        <button id="applyAllBtn" class="btn btn-primary" type="button" disabled>Apply all</button>
+        <button id="themeToggle" class="btn btn-icon" type="button" aria-label="Toggle color theme" title="Toggle color theme">◐</button>
+        <a class="lang-link" href="ru/index.html" hreflang="ru" lang="ru">RU</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="unsupportedFlash" class="flash flash-error" hidden></div>
+    <div id="bannerFlash" class="flash" hidden></div>
+
+    <section class="card" aria-labelledby="connectionTitle">
+      <div class="card-header">
+        <h2 id="connectionTitle">Device</h2>
+        <span id="statusPill" class="status-pill status-disconnected">
+          <span class="dot"></span><span id="statusText">Disconnected</span>
+        </span>
+      </div>
+
+      <div class="connection-row">
+        <button id="connectBtn" class="btn btn-primary" type="button">Connect</button>
+        <button id="disconnectBtn" class="btn" type="button" disabled>Disconnect</button>
+        <button id="refreshBtn" class="btn" type="button" disabled>Refresh from device</button>
+        <span id="deviceInfo" class="device-info"></span>
+      </div>
+
+      <div class="settings-grid">
+        <div class="setting">
+          <span class="setting-label">Green light mode</span>
+          <div class="segmented" role="group" aria-label="Green light mode">
+            <button type="button" data-green="WIN" disabled>WIN</button>
+            <button type="button" data-green="GNOME" disabled>GNOME</button>
+          </div>
+        </div>
+        <div class="setting">
+          <button id="testModeBtn" class="btn test-btn" type="button" aria-pressed="false" disabled>Test mode</button>
+        </div>
+        <div class="setting">
+          <button id="resetBtn" class="btn btn-danger" type="button" disabled>Reset to defaults</button>
+        </div>
+      </div>
+      <div id="testReadout" class="test-readout" aria-live="polite"></div>
+
+      <div class="files-row">
+        <button id="exportBtn" class="btn" type="button" disabled>Export config</button>
+        <button id="importBtn" class="btn" type="button" disabled>Import config</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+      <div id="messageBox" class="message is-error" role="alert" hidden></div>
+    </section>
+
+    <div class="layout">
+      <section class="card" aria-labelledby="keypadTitle">
+        <div class="card-header">
+          <h2 id="keypadTitle">Keypad</h2>
+          <span class="hint" id="keypadHint">Select a key to edit</span>
+        </div>
+        <div id="keypad" class="keypad"></div>
+      </section>
+
+      <section class="card" aria-labelledby="editorTitle">
+        <div class="card-header">
+          <h2 id="editorTitle">Key editor</h2>
+          <span id="keyTitle" class="hint"></span>
+        </div>
+
+        <div id="editorEmpty" class="muted">Select a key in the keypad.</div>
+
+        <form id="editorForm" hidden novalidate>
+          <div class="field">
+            <label for="charInput">Character <span class="label-note">(type, paste, or use the button)</span></label>
+            <div class="input-row">
+              <input id="charInput" class="char-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. © or 📌">
+              <button id="pasteBtn" class="btn" type="button">Paste symbol</button>
+            </div>
+            <p id="charMessage" class="field-message" aria-live="polite"></p>
+          </div>
+
+          <div class="editor-grid">
+            <div class="field">
+              <label for="codeDec">Unicode code (decimal)</label>
+              <input id="codeDec" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="169">
+              <p id="codeDecMessage" class="field-message" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="codeHex">Unicode code (hex)</label>
+              <input id="codeHex" type="text" autocomplete="off" spellcheck="false" placeholder="0xA9">
+              <p id="codeHexMessage" class="field-message" aria-live="polite"></p>
+            </div>
+          </div>
+          <p id="codeMessage" class="field-message" aria-live="polite"></p>
+
+          <div class="field">
+            <label for="entityInput">HTML entity <span class="label-note">(without &amp; and ;)</span></label>
+            <div class="entity-wrap">
+              <input id="entityInput" type="text" autocomplete="off" spellcheck="false" placeholder="copy">
+              <div id="entitySuggestions" class="suggestions" hidden></div>
+            </div>
+            <p id="entityMessage" class="entity-info" aria-live="polite"></p>
+            <div id="entityChips" class="chips"></div>
+          </div>
+
+          <div id="preview" class="preview" aria-label="What the key sends"></div>
+
+          <div class="editor-links">
+            <a id="unicodeLink" href="https://www.unicode.org/charts/" target="_blank" rel="noopener noreferrer">Open in Unicode reference</a>
+            <a href="https://html.spec.whatwg.org/multipage/named-characters.html" target="_blank" rel="noopener noreferrer">HTML named characters</a>
+          </div>
+
+          <div class="modal-actions">
+            <button id="resetDraftBtn" class="btn" type="button">Revert key</button>
+            <button id="applyKeyBtn" class="btn btn-primary" type="button">Apply key</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="terminalTitle">
+      <div class="card-header">
+        <h2 id="terminalTitle">Terminal &amp; log</h2>
+        <button id="clearLogBtn" class="btn btn-sm" type="button">Clear</button>
+      </div>
+      <div id="terminalLog" class="terminal-log" role="log" aria-live="polite"></div>
+      <form id="terminalForm" class="terminal-form">
+        <span class="terminal-prompt">&gt;</span>
+        <input id="terminalInput" class="terminal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Enter a command (e.g. h, ?, l)" aria-label="Serial command">
+        <button id="terminalSendBtn" class="btn" type="submit">Send</button>
+      </form>
+      <p class="hint">Commands are sent with a line ending, as in the serial terminal. Dangerous commands require confirmation.</p>
+    </section>
+  </main>
+
+  <footer class="container">
+    <p>UniKey v2.0 configurator. Requires Web Serial API (Chrome/Edge 89+, Firefox 151+) over HTTPS or localhost.</p>
+    <p>Port settings: 9600 8N1. Protocol commands: <code>h</code>, <code>?</code>, <code>l</code>, <code>&amp;F</code>, <code>t</code>, <code>g</code>, <code>kN=C</code>, <code>eN=S</code>.</p>
+  </footer>
+
+  <dialog id="confirmModal" class="modal" aria-labelledby="modalTitle">
+    <div class="modal-content">
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalActions" class="modal-actions"></div>
+    </div>
+  </dialog>
+
+  <script src="assets/core.js"></script>
+  <script src="assets/entities.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
